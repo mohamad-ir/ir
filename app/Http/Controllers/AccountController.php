@@ -7,6 +7,7 @@ use App\Models\Bookmark;
 use App\Models\CareerStage;
 use App\Models\Certificate;
 use App\Models\ClinicalCase;
+use App\Models\Consultation;
 use App\Models\LessonQuizAttempt;
 use App\Models\Question;
 use App\Models\Subscriber;
@@ -19,6 +20,7 @@ use App\Services\Seo\SeoManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -153,9 +155,27 @@ class AccountController extends Controller
             'membership' => $user->subscriptions()->get()->map(fn ($s) => $s->only(['status', 'amount', 'currency', 'interval', 'current_period_end', 'created_at', 'canceled_at']))->all(),
             'comments' => $user->comments()->withTrashed()->with('commentable')->get()->map(fn ($c) => ['on' => $c->commentable?->title, 'comment' => $c->body, 'status' => $c->status, 'posted_at' => $c->created_at, 'deleted_at' => $c->deleted_at])->all(),
             'orders' => $user->orders()->get()->map(fn ($o) => $o->only(['number', 'description', 'total', 'tax', 'currency', 'status', 'paid_at']))->all(),
+            'consultations' => $this->consultationExport($user),
         ];
 
         return response()->streamDownload(fn () => print (json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)), 'my-data.json', ['Content-Type' => 'application/json']);
+    }
+
+    /** The member's own cases with the shared correspondence (files are listed; download them from the case page). */
+    protected function consultationExport($user): array
+    {
+        if (! Schema::hasTable('consultations')) {
+            return [];
+        }
+
+        return Consultation::where('user_id', $user->id)->whereNull('purged_at')->with('type:id,name', 'files')->get()
+            ->map(fn ($c) => rescue(fn () => [
+                'reference' => $c->reference, 'service' => $c->type?->name, 'title' => $c->title, 'status' => $c->status,
+                'submitted_at' => $c->submitted_at, 'closed_at' => $c->closed_at, 'case' => $c->clinical(),
+                'consent' => $c->consent,
+                'messages' => $c->visibleMessages(false)->map(fn ($m) => ['type' => $m->type, 'from' => $m->user_id === $c->user_id ? 'you' : 'reviewer', 'content' => $m->content(), 'at' => $m->created_at])->values()->all(),
+                'files' => $c->files->where('state', 'attached')->reject(fn ($f) => $f->message?->is_internal)->map(fn ($f) => ['name' => $f->displayName(), 'size' => $f->size, 'sha256' => $f->sha256])->values()->all(),
+            ], ['reference' => $c->reference, 'status' => $c->status, 'note' => 'The case content is temporarily unavailable.'], false))->all();
     }
 
     public function destroy(Request $request)

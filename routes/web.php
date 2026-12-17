@@ -153,6 +153,43 @@ Route::middleware('auth')->group(function () {
         Route::post('/bookmarks/{type}/{id}', 'toggleBookmark')->name('bookmark')->where('type', 'case|article|video|question');
     });
 
+    // Case Consultation Center: the member's cases, the reviewer workspace and case documents.
+    Route::get('/account/confirm-password', [Auth\PasswordController::class, 'confirmForm'])->name('password.confirm');
+    Route::post('/account/confirm-password', [Auth\PasswordController::class, 'confirm'])->name('password.confirm.store')->middleware('throttle:6,1');
+    Route::middleware('consultations')->prefix('account')->group(function () {
+        Route::prefix('consultations')->name('account.consultations.')->controller(Controllers\ConsultationController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/new', 'create')->name('create');
+            Route::post('/', 'store')->name('store')->middleware('throttle:10,1');
+            Route::get('/{consultation}', 'show')->name('show');
+            Route::put('/{consultation}', 'update')->name('update')->middleware('throttle:30,1');
+            Route::post('/{consultation}/messages', 'message')->name('message')->middleware('throttle:20,1');
+            Route::post('/{consultation}/withdraw', 'withdraw')->name('withdraw');
+            Route::post('/{consultation}/resolve', 'resolve')->name('resolve');
+            Route::post('/{consultation}/reopen', 'reopen')->name('reopen');
+            Route::delete('/{consultation}', 'destroy')->name('destroy');
+        });
+        Route::prefix('consultations/{consultation}')->name('account.consultations.')->controller(Controllers\ConsultationFileController::class)->group(function () {
+            Route::post('/uploads', 'start')->name('uploads.start')->middleware('throttle:60,1');
+            Route::post('/uploads/{upload}', 'chunk')->name('uploads.chunk')->middleware('throttle:600,1');
+            Route::post('/uploads/{upload}/complete', 'complete')->name('uploads.complete')->middleware('throttle:60,1');
+            Route::delete('/uploads/{upload}', 'cancel')->name('uploads.cancel');
+            Route::get('/files/{file}', 'show')->name('files.show')->middleware('throttle:120,1');
+            Route::get('/files/{file}/preview', 'preview')->name('files.preview')->middleware('throttle:600,1');
+            Route::delete('/files/{file}', 'destroy')->name('files.destroy');
+        });
+        Route::prefix('review')->name('account.review.')->middleware('password.confirm')->controller(Controllers\ConsultationReviewController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{consultation}', 'show')->name('show');
+            Route::post('/{consultation}/claim', 'claim')->name('claim');
+            Route::post('/{consultation}/answer', 'answer')->name('answer');
+            Route::post('/{consultation}/request-information', 'requestInformation')->name('request');
+            Route::post('/{consultation}/note', 'note')->name('note');
+            Route::post('/{consultation}/transfer', 'transfer')->name('transfer');
+            Route::post('/{consultation}/close', 'close')->name('close');
+        });
+    });
+
     // Learning
     Route::post('/courses/{slug}/enroll', [Controllers\CourseController::class, 'enroll'])->name('courses.enroll');
     Route::post('/courses/{slug}/lessons/{lesson}/complete', [Controllers\CourseController::class, 'complete'])->name('courses.complete');

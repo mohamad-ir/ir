@@ -70,7 +70,9 @@ class BackupService
         $zip->addFromString('README.txt', 'Backup of '.config('app.url').' created '.now()->toDateTimeString()."\n\n"
             ."database.sql — import with phpMyAdmin (DirectAdmin › MySQL Management) or System › Backups › Restore.\n"
             ."media/ — copy into public/media (or public_html/media).\n"
-            ."app-key.txt — the APP_KEY needed to read encrypted settings; keep this archive private.\n");
+            ."app-key.txt — the APP_KEY needed to read encrypted settings; keep this archive private.\n"
+            ."consultations/ — encrypted consultation files. They can only be read with the consultation keys: after a restore,\n"
+            ."  open Consultations › Encryption keys and enter the recovery passphrase (it is NOT in this archive).\n");
         $zip->addFromString('app-key.txt', (string) config('app.key'));
 
         if ($includeMedia && is_dir($base = config('filesystems.disks.public.root'))) {
@@ -79,6 +81,16 @@ class BackupService
                     continue;
                 }
                 $zip->addFile($file->getRealPath(), 'media/'.str_replace('\\', '/', $file->getRelativePathname()));
+            }
+        }
+        if (Settings::get('backup.include_consultations', true) && is_dir($base = config('filesystems.disks.consultations.root'))) {
+            foreach (File::allFiles($base) as $file) {
+                $relative = str_replace('\\', '/', $file->getRelativePathname());
+                if (str_starts_with($relative, 'tmp/') || str_ends_with($relative, '.part') || $file->getFilename() === '.htaccess') {
+                    continue; // unfinished uploads are never backed up
+                }
+                $zip->addFile($file->getRealPath(), 'consultations/'.$relative);
+                $zip->setCompressionName('consultations/'.$relative, ZipArchive::CM_STORE); // encrypted data does not compress
             }
         }
         $zip->close();
@@ -157,6 +169,21 @@ class BackupService
                     File::ensureDirectoryExists(dirname($target));
                     file_put_contents($target, $zip->getFromIndex($i));
                 }
+            }
+        }
+        // Encrypted consultation files, streamed so large files need no memory.
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entry = $zip->getNameIndex($i);
+            if (str_starts_with($entry, 'consultations/') && ! str_contains($entry, '..') && ! str_ends_with($entry, '/')) {
+                $target = config('filesystems.disks.consultations.root').'/'.substr($entry, 14);
+                File::ensureDirectoryExists(dirname($target));
+                $in = $zip->getStream($entry);
+                $out = fopen($target, 'wb');
+                if ($in && $out) {
+                    stream_copy_to_stream($in, $out);
+                }
+                is_resource($in) && fclose($in);
+                is_resource($out) && fclose($out);
             }
         }
         $zip->close();

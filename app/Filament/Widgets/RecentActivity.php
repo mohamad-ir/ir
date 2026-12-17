@@ -20,6 +20,6 @@ class RecentActivity extends Widget
 
     public function getViewData(): array
     {
-        return ['logs' => ActivityLog::with('user')->where('event', '!=', 'login')->latest('id')->limit(7)->get()];
+        return ['logs' => ActivityLog::with('user')->where('event', '!=', 'login')->when(! auth()->user()?->can('consultations.audit'), fn ($q) => $q->where('event', 'not like', 'consultation.%'))->latest('id')->limit(7)->get()];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\LogsActivity;
 use App\Services\Comments\CommentService;
+use App\Services\Consultations\ConsultationRetention;
 use App\Services\Users\AvatarService;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasAvatar, HasLocalePreference, MustVerifyEmail
@@ -68,6 +70,12 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     {
         // Comments with replies are anonymised rather than removed, so threads stay readable.
         static::deleting(fn (User $user) => app(CommentService::class)->eraseUser($user));
+        // Medical cases: deleted, or kept for their legal retention period (see ConsultationRetention).
+        static::deleting(function (User $user) {
+            if (Schema::hasTable('consultations')) {
+                app(ConsultationRetention::class)->accountDeleted($user);
+            }
+        });
         // The account's photo files go with it.
         static::deleted(fn (User $user) => app(AvatarService::class)->deleteFiles($user->avatar_path));
     }

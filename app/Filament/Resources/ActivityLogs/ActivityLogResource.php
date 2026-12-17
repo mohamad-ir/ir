@@ -36,7 +36,9 @@ class ActivityLogResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('user'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('user')
+                // Who opened which medical case is visible only to consultation auditors.
+                ->when(! auth()->user()?->can('consultations.audit'), fn ($q) => $q->where('event', 'not like', 'consultation.%')))
             ->columns([
                 TextColumn::make('created_at')->label(__('When'))->dateTime('j M Y H:i')->sortable()->description(fn (ActivityLog $record) => $record->created_at?->diffForHumans()),
                 TextColumn::make('user.name')->label(__('Who'))->placeholder(__('System')),
@@ -49,7 +51,7 @@ class ActivityLogResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('user_id')->label(__('User'))->options(fn () => User::dashboardUsers()->orderBy('name')->pluck('name', 'id')),
-                SelectFilter::make('event')->options(fn () => ActivityLog::query()->distinct()->pluck('event', 'event')),
+                SelectFilter::make('event')->options(fn () => ActivityLog::query()->when(! auth()->user()?->can('consultations.audit'), fn ($q) => $q->where('event', 'not like', 'consultation.%'))->distinct()->pluck('event', 'event')),
                 Filter::make('date')->schema([DatePicker::make('from'), DatePicker::make('until')])
                     ->query(fn (Builder $query, array $data) => $query
                         ->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '>=', $d))

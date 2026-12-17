@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Services\Consultations\ConsultationVault;
 use App\Services\Pwa\PwaService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -58,11 +59,32 @@ class SystemHealth
             ['label' => __('Environment'), 'ok' => app()->isProduction(), 'value' => app()->environment(), 'help' => __('Set APP_ENV=production in .env.')],
             ['label' => __('HTTPS'), 'ok' => str_starts_with((string) config('app.url'), 'https://'), 'value' => (string) config('app.url'), 'help' => __('Enable SSL in DirectAdmin and set APP_URL to https://…')],
             ['label' => __('Installable app (PWA)'), 'ok' => ! app(PwaService::class)->enabled() || str_starts_with((string) config('app.url'), 'https://'), 'value' => app(PwaService::class)->enabled() ? __('on') : __('off'), 'help' => __('Installing the app and offline reading need HTTPS: enable SSL in DirectAdmin and set APP_URL to https://…')],
+            ...static::consultations(),
             ['label' => __('Pending queue jobs'), 'ok' => true, 'value' => (string) (rescue(fn () => DB::table('jobs')->count(), 0, false))],
             ['label' => __('Media library size'), 'ok' => true, 'value' => Number::fileSize(static::dirSize(config('filesystems.disks.public.root')), 1)],
             ['label' => __('Backups size'), 'ok' => true, 'value' => Number::fileSize(static::dirSize(storage_path('app/backups')), 1)],
             ['label' => __('Application version'), 'ok' => true, 'value' => config('cms.version').' · Laravel '.app()->version().' · PHP '.PHP_VERSION],
         ];
+    }
+
+    /** Consultation Center checks, only once it has been switched on. */
+    protected static function consultations(): array
+    {
+        if (Settings::get('consultations.mode', 'off') === 'off') {
+            return [];
+        }
+        $vault = app(ConsultationVault::class);
+        $status = rescue(fn () => $vault->status(), 'missing', false);
+
+        return [[
+            'label' => __('Consultation encryption keys'), 'ok' => ConsultationVault::supported() && $status === 'ready',
+            'value' => __(['ready' => 'ready', 'locked' => 'locked — restore needed', 'missing' => 'not set up'][$status] ?? $status),
+            'help' => __('Open Consultations › Encryption keys. After a server move or backup restore, restore the keys with the recovery passphrase.'),
+        ], [
+            'label' => __('Memory for consultation images'), 'ok' => ini_get('memory_limit') === '-1' || static::bytes(ini_get('memory_limit')) >= 256 * 1024 * 1024 || (bool) @ini_set('memory_limit', ini_get('memory_limit')),
+            'value' => ini_get('memory_limit'),
+            'help' => __('Removing metadata from a 25 MB image needs about 128–256 MB of memory. The site raises the limit itself where the host allows it.'),
+        ]];
     }
 
     public static function bytes(string|false $value): int

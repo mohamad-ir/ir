@@ -180,6 +180,41 @@ class SettingDefaults
                 'schedule' => 'weekly',
                 'keep' => 6,
                 'include_media' => true,
+                'include_consultations' => true,
+            ],
+            // Case Consultation Center (1.8). Off until a super administrator has created the
+            // encryption keys and switched it on.
+            'consultations' => [
+                'mode' => 'off',                    // off | team (testing by the team only) | on
+                'notice' => 'This service is not for emergencies.',
+                'intro' => 'Send a de-identified ophthalmology case for an educational review or a second opinion from a verified reviewer. Your case, files and the answer are private to you and the reviewers handling it.',
+                'eligibility' => 'verified',        // verified | members | stages
+                'eligible_stages' => [],
+                'max_open' => 3,
+                'max_per_month' => 5,
+                'max_files' => 20,
+                'max_file_mb' => 25,
+                'file_types' => ['jpg', 'png', 'webp', 'pdf'],
+                'clamav' => true,
+                'assignment' => 'manual',           // manual | claim
+                'allow_transfer' => true,
+                'max_follow_ups' => 3,
+                'reopen_days' => 14,
+                'max_reopens' => 1,
+                'auto_close_answered_days' => 14,
+                'info_reminder_days' => 7,
+                'auto_close_info_days' => 21,
+                'due_soon_hours' => 12,
+                'notify_members' => true,
+                'notify_reviewers' => true,
+                'notify_managers' => true,
+                'manager_email' => null,
+                'grace_days' => 30,
+                'draft_days' => 30,
+                'consent_version' => 1,
+                'consent_text' => "By submitting this case you confirm that:\n\n• this service is not for emergencies, and you will seek urgent care in person if needed;\n• the information and images are de-identified: no names, dates of birth, hospital numbers or recognisable faces;\n• if the case is about a patient, you have the patient’s permission to share it for this purpose;\n• the answer is given within the limits of the selected service and of the information provided.",
+                'rights_text' => 'You keep all rights to the information and files you submit. They do not become the property of the site owner, are used only to handle this consultation, and are never published or reused (including for teaching) without your separate, explicit permission.',
+                'sealed_keyring' => null,
             ],
             'system' => [
                 'cron_token' => null,
