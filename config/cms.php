@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'version' => '1.7.0',
+    'version' => '1.8.0',
 
     // URL prefix of the administration dashboard. Changing it (e.g. to a
     // less predictable value) reduces automated login attempts.

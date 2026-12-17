@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Consultation;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
+use Livewire\Attributes\Locked;
 
 /**
  * One case in the dashboard: metadata and workflow history for case managers; clinical content
@@ -21,6 +22,8 @@ class ViewConsultation extends ViewRecord
 
     protected string $view = 'filament.consultations.view';
 
+    /** Set only by the logged "reveal" action; locked so the browser cannot switch it on. */
+    #[Locked]
     public bool $revealed = false;
 
     public function mount(int|string $record): void
@@ -43,6 +46,7 @@ class ViewConsultation extends ViewRecord
                 ->visible(fn () => ! $this->revealed && $case()->purged_at === null && auth()->user()->can('view', $case()))
                 ->requiresConfirmation()->modalDescription(__('Medical information is confidential. Opening it is recorded in the access log.'))
                 ->action(function () use ($case) {
+                    abort_unless(auth()->user()->can('view', $case()), 403);
                     $this->revealed = true;
                     ActivityLog::record('consultation.viewed', "Consultation {$case()->reference} clinical content opened in the dashboard", $case());
                 }),
@@ -62,12 +66,13 @@ class ViewConsultation extends ViewRecord
     {
         $c = $this->record->load('type', 'topic', 'assignee:id,name', 'events.user:id,name', 'files.modality');
         $user = auth()->user();
+        $show = $this->revealed && $c->purged_at === null && $user->can('view', $c); // checked on every render
 
         return [
             'case' => $c,
-            'clinical' => $this->revealed ? $c->clinical() : null,
-            'messages' => $this->revealed ? $c->visibleMessages(true) : collect(),
-            'documents' => $this->revealed ? $c->files->where('state', 'attached')->values() : collect(),
+            'clinical' => $show ? $c->clinical() : null,
+            'messages' => $show ? $c->visibleMessages(true) : collect(),
+            'documents' => $show ? $c->files->where('state', 'attached')->values() : collect(),
             'accessLog' => $user->can('audit', Consultation::class)
                 ? ActivityLog::with('user:id,name')->where('subject_type', 'consultation')->where('subject_id', $c->id)->latest('id')->limit(100)->get()
                 : null,

@@ -25,9 +25,11 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -59,10 +61,13 @@ class ConsultationResource extends Resource
         return auth()->user()?->can('viewAny', Consultation::class) ?? false;
     }
 
-    /** The dashboard page shows metadata; clinical content has its own, stricter check ("view"). */
-    public static function canView(Model $record): bool
+    /**
+     * The dashboard page shows metadata, so it is authorised with the policy's "viewMeta" ability;
+     * "view" (clinical content) stays stricter and is checked separately for the reveal action.
+     */
+    public static function getViewAuthorizationResponse(Model $record): Response
     {
-        return auth()->user()?->can('viewMeta', $record) ?? false;
+        return Gate::inspect('viewMeta', $record);
     }
 
     public static function canCreate(): bool

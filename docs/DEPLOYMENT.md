@@ -197,6 +197,18 @@ Same steps. **Apply database updates** adds the new tables, gives editors/author
 ### Upgrading from 1.2 to 1.3 (comments, banners, videos in content)
 Same steps. **Apply database updates** adds the comment and banner tables and gives editors the *Moderate comments* permission. Comments are switched on for cases, articles and videos, with each member’s first comment held for approval — review **Audience › Comments › Comment settings** before announcing the feature, and add a sentence about comments to your privacy policy (comments are public, kept until deleted, and removed with the account). No banners are created on an existing site; add them under **Design › Banners & sliders**.
 
+### Upgrading from 1.7 to 1.8 (Case Consultation Center, security updates)
+Same steps. **Apply database updates** creates the consultation tables and five new permissions (*Case consultations* in **System › Roles & permissions**). Nothing changes for visitors: the Consultation Center stays **off** until you switch it on in **Consultations › Settings**.
+
+Before switching it on (see [CONSULTATIONS.md](CONSULTATIONS.md) and the admin guide):
+1. **Consultations › Encryption keys › Create keys** (super administrator). Keep the passphrase in a password manager and download the recovery kit. The key file `oct-academy/storage/app/keys/consultations.key` is **not** included in backups: after moving the site or restoring a backup, choose **Restore keys** and enter the passphrase.
+2. Check the services (response time, retention period, deletion rule), add your reviewers, and complete the legal checklist.
+3. Test with **Team only**, then switch to **On**.
+
+Requirements: the PHP `sodium` extension (included in PHP 8.3; System › Health shows it once the centre is on) and the cron job. 25 MB uploads work with any `upload_max_filesize` because files are sent in parts; keep `memory_limit` at 128M or more (256M recommended) for large images.
+
+Also in 1.8: all PHP and JavaScript dependencies are updated to their latest patched versions (Laravel 13.48, Filament 5.12, Livewire 4.4.13, Symfony 7.4.27, Guzzle 8.8), which closes the published security advisories of the earlier versions. The `Referrer-Policy` header can now be tightened per page.
+
 ### Upgrading from 1.6 to 1.7 (roles, payments and security fixes)
 Same steps. **Apply database updates** adds two permissions: *Sign in to the dashboard* (given to the five built-in team roles, so nothing changes for them) and *Free access to paid and members-only content* (given to nobody). Custom roles you created earlier stay outside the dashboard until you tick *Sign in to the dashboard* for them in **System › Roles & permissions**. Built-in team members can still sign in before the update is applied.
 
@@ -240,15 +252,6 @@ Browsers only install apps and run the offline worker on **HTTPS** (or `localhos
 7. Update test: change any theme colour and save; reopen the installed app → *“A new version is available”* → *Refresh*.
 8. To switch the app off in an emergency: Theme & branding › Site identity › untick *Let visitors install the website as an app* — browsers remove the worker and its caches on their next visit.
 The worker is served by Laravel at `/sw.js` (never cached by browsers or proxies); if a CDN/Cloudflare is used, exclude `/sw.js` and `/manifest.webmanifest` from edge caching.
-
-### Consultation Center
-**Apply database updates** creates the consultation tables; the centre stays **off** until you switch it on.
-Before that, a super administrator creates the encryption keys under *Consultations › Encryption keys* and keeps
-the passphrase and recovery kit safe (see [CONSULTATIONS.md](CONSULTATIONS.md)). The key file
-`storage/app/keys/consultations.key` is not part of backups: when you move the site, either copy that file too
-or restore the keys with the passphrase. Requirements: the PHP `sodium` extension (included in PHP 8.3) and the
-cron job. 25 MB uploads work with any `upload_max_filesize` because files are sent in parts; a `memory_limit` of
-at least 128M (256M recommended) is needed for large images.
 
 ## 12. Go-live checklist
 

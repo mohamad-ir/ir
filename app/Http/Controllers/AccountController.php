@@ -174,7 +174,7 @@ class AccountController extends Controller
                 'submitted_at' => $c->submitted_at, 'closed_at' => $c->closed_at, 'case' => $c->clinical(),
                 'consent' => $c->consent,
                 'messages' => $c->visibleMessages(false)->map(fn ($m) => ['type' => $m->type, 'from' => $m->user_id === $c->user_id ? 'you' : 'reviewer', 'content' => $m->content(), 'at' => $m->created_at])->values()->all(),
-                'files' => $c->files->where('state', 'attached')->map(fn ($f) => ['name' => $f->displayName(), 'size' => $f->size, 'sha256' => $f->sha256])->values()->all(),
+                'files' => $c->files->where('state', 'attached')->reject(fn ($f) => $f->message?->is_internal)->map(fn ($f) => ['name' => $f->displayName(), 'size' => $f->size, 'sha256' => $f->sha256])->values()->all(),
             ], ['reference' => $c->reference, 'status' => $c->status, 'note' => 'The case content is temporarily unavailable.'], false))->all();
     }
 

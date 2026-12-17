@@ -122,6 +122,10 @@ class ConsultationFiles
             if ($meta['received'] !== $meta['size'] || filesize($path) !== $meta['size']) {
                 $this->fail('The upload is incomplete. Please try again.');
             }
+            $max = (int) Settings::get('consultations.max_files', 20);
+            if ($c->files()->count() >= $max) { // checked again: several uploads may have started together
+                $this->fail("A case can have up to {$max} documents.");
+            }
             $info = $this->inspect($path, $meta['name']);
             clearstatcache(true, $path); // metadata removal rewrote the file: its size changed
 
@@ -298,7 +302,7 @@ class ConsultationFiles
     public function makePreview(ConsultationFile $file, ?string $plainPath = null): void
     {
         $c = $file->consultation;
-        $tmp = null;
+        $tmp = $thumb = null;
         try {
             $this->raiseMemoryLimit();
             if (! $plainPath) {
@@ -309,13 +313,12 @@ class ConsultationFiles
             file_put_contents($thumb, (string) Images::manager(false)->read($plainPath)->scaleDown(480, 480)->toWebp(80));
             $target = preg_replace('/\.bin$/', '.thumb', $file->path);
             $this->vault->encryptFile($c, $thumb, $this->root().'/'.$target);
-            @unlink($thumb);
             $file->forceFill(['preview_path' => $target])->saveQuietly();
         } catch (Throwable $e) {
             Log::info('Consultation preview not created', ['file' => $file->id, 'error' => $e->getMessage()]);
         } finally {
-            if ($tmp) {
-                @unlink($tmp);
+            foreach (array_filter([$tmp, $thumb]) as $plain) {
+                @unlink($plain); // never leave decrypted images in the temp folder
             }
         }
     }

@@ -54,7 +54,7 @@ class ConsultationController extends Controller
         $this->authorize('view', $consultation);
         $user = $request->user();
         abort_unless($consultation->user_id === $user->id, 404); // reviewers use the workspace
-        $consultation->load('type', 'topic', 'files.modality', 'events');
+        $consultation->load('type', 'topic', 'files.modality', 'files.message', 'events');
         $consultation->markRead($user);
 
         $view = $consultation->status === 'draft' ? 'account.consultations.draft' : 'account.consultations.show';
@@ -63,7 +63,7 @@ class ConsultationController extends Controller
             'case' => $consultation,
             'clinical' => $consultation->clinical(),
             'messages' => $consultation->visibleMessages(false),
-            'documents' => $consultation->files->where('state', 'attached')->values(),
+            'documents' => $consultation->files->where('state', 'attached')->reject(fn ($f) => $f->message?->is_internal)->values(), // files of internal notes stay with the reviewers
             'pending' => $consultation->files->where('state', 'pending')->where('user_id', $user->id)->values(),
             'topics' => Topic::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'parent_id']),
             'modalities' => Modality::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'abbreviation']),

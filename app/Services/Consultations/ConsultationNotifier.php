@@ -101,7 +101,7 @@ class ConsultationNotifier
         if ($extra = Settings::get('consultations.manager_email')) {
             $emails->push($extra);
         }
-        $url = url(config('cms.admin_path').'/consultations/'.$c->reference);
+        $url = url(config('cms.admin_path').'/consultations/cases/'.$c->reference);
         foreach ($emails->filter()->unique() as $email) {
             $this->send($email, new ConsultationUpdate($c->reference, $headline, $text, $url, 'Open in the dashboard'));
         }

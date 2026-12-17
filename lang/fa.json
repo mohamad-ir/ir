@@ -2246,5 +2246,8 @@
     "Can answer": "مجاز به پاسخ",
     "until :date": "تا :date",
     "other topics": "موضوعات دیگر",
-    "Consultation reviewer": "بررسی‌کننده مشاوره"
+    "Consultation reviewer": "بررسی‌کننده مشاوره",
+    "This recovery kit is older than the recovery copy on this site. Use “Restore keys” with the current passphrase, or import the latest recovery kit.": "این کیت بازیابی قدیمی‌تر از نسخه بازیابی موجود در این سایت است. از «بازیابی کلیدها» با عبارت عبور فعلی استفاده کنید یا جدیدترین کیت بازیابی را وارد کنید.",
+    "A case cannot be reviewed by the person who submitted it.": "پرونده نمی‌تواند توسط ارسال‌کننده خودش بررسی شود.",
+    "This person is not a verified reviewer for this kind of case.": "این فرد بررسی‌کننده تأییدشده برای این نوع پرونده نیست."
 }

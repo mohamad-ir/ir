@@ -121,7 +121,8 @@ class ConsultationPolicy
 
     protected function canClaim(User $user, Consultation $c): bool
     {
-        if (Settings::get('consultations.assignment', 'manual') !== 'claim' || $c->status !== 'submitted' || $c->assigned_to !== null || $c->trashed()) {
+        if (Settings::get('consultations.assignment', 'manual') !== 'claim' || $c->status !== 'submitted' || $c->assigned_to !== null || $c->trashed()
+            || $c->user_id === $user->id) { // nobody reviews their own case
             return false;
         }
         $reviewer = $this->workflow->reviewerFor($user);

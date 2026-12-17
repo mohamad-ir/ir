@@ -90,25 +90,52 @@ class ConsultationVault
     public function unlock(string $passphrase): void
     {
         $this->assertSupported();
-        $ring = $this->unseal($passphrase);
-        $current = $this->loadKeyring();
-        if ($current) {
-            $ring['keys'] = $current['keys'] + $ring['keys'];
-        }
+        $ring = $this->merge($this->unseal($passphrase), $this->loadKeyring());
         $this->writeKeyFile($ring);
+        $this->seal($ring, $passphrase); // the recovery copy never lags behind the key file
         ActivityLog::record('consultation.keys', 'Consultation keys restored from the recovery copy');
     }
 
-    /** Imports a downloaded recovery kit, then unlocks with its passphrase. */
+    /**
+     * Imports a downloaded recovery kit. Keys are only ever added: a kit made before a rotation must not
+     * replace a newer recovery copy, or cases using the newer key could never be opened again.
+     */
     public function importRecoveryKit(string $json, string $passphrase): void
     {
+        $this->assertSupported();
         $sealed = json_decode($json, true);
         if (! is_array($sealed) || ($sealed['format'] ?? null) !== 'oct-consultation-keyring') {
             throw new RuntimeException('This file is not an OCT Academy recovery kit.');
         }
-        $this->unsealWith($sealed, $passphrase); // verify before replacing anything
-        Settings::set(self::SEALED, $sealed);
-        $this->unlock($passphrase);
+        $ring = $this->unsealWith($sealed, $passphrase);
+
+        if ($existing = Settings::get(self::SEALED)) {
+            try {
+                $ring = $this->merge($ring, $this->unsealWith($existing, $passphrase));
+            } catch (RuntimeException) {
+                $missing = array_diff((array) ($existing['key_ids'] ?? []), array_keys($ring['keys']));
+                if ($missing) {
+                    throw new RuntimeException('This recovery kit is older than the recovery copy on this site. Use “Restore keys” with the current passphrase, or import the latest recovery kit.');
+                }
+            }
+        }
+        $ring = $this->merge($ring, $this->loadKeyring());
+        $this->writeKeyFile($ring);
+        $this->seal($ring, $passphrase);
+        ActivityLog::record('consultation.keys', 'Consultation keys restored from a recovery kit');
+    }
+
+    /** Union of keyrings; the newest key (highest number) encrypts new data. */
+    protected function merge(array $ring, ?array ...$others): array
+    {
+        foreach (array_filter($others) as $other) {
+            $ring['keys'] = $ring['keys'] + $other['keys'];
+        }
+        $ids = array_keys($ring['keys']);
+        usort($ids, fn ($a, $b) => (int) substr($b, 1) <=> (int) substr($a, 1));
+        $ring['active'] = $ids[0];
+
+        return $ring;
     }
 
     /** Adds a new master key for new data; existing data keys are re-wrapped by the scheduler. */
@@ -194,10 +221,18 @@ class ConsultationVault
             return $this->dataKeys[$ref] = $this->unwrap($ref, $c->wrapped_key);
         }
         $dek = sodium_crypto_aead_xchacha20poly1305_ietf_keygen();
-        $c->wrapped_key = $this->wrap($ref, $dek);
+        $wrapped = $this->wrap($ref, $dek);
         if ($c->exists) {
-            Consultation::withTrashed()->whereKey($c->id)->update(['wrapped_key' => $c->wrapped_key]);
+            // Only the first request may set the key; a parallel request that lost the race uses the stored one.
+            if (Consultation::withTrashed()->whereKey($c->id)->whereNull('wrapped_key')->update(['wrapped_key' => $wrapped]) === 0) {
+                $stored = Consultation::withTrashed()->whereKey($c->id)->value('wrapped_key')
+                    ?: throw new RuntimeException('The case key is no longer available.');
+                $c->wrapped_key = $stored;
+
+                return $this->dataKeys[$ref] = $this->unwrap($ref, $stored);
+            }
         }
+        $c->wrapped_key = $wrapped;
 
         return $this->dataKeys[$ref] = $dek;
     }

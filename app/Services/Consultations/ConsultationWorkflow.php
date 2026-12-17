@@ -56,6 +56,7 @@ class ConsultationWorkflow
             throw ValidationException::withMessages(['type' => $reason]);
         }
         $c = Consultation::create(['user_id' => $user->id, 'consultation_type_id' => $type->id, 'kind' => $type->kind, 'status' => 'draft', 'last_activity_at' => now()]);
+        app(ConsultationVault::class)->dataKey($c); // the case key exists before any parallel upload or save
         $this->event($c, $user, 'created');
 
         return $c;
@@ -201,7 +202,7 @@ class ConsultationWorkflow
     public function eligibleReviewers(Consultation $c): Collection
     {
         return ConsultationReviewer::with(['user', 'topics'])->get()
-            ->filter(fn (ConsultationReviewer $r) => $r->isCurrent() && $r->handlesKind($c->kind) && $r->user->checkPermissionTo('consultations.respond'))
+            ->filter(fn (ConsultationReviewer $r) => $r->user_id !== $c->user_id && $r->isCurrent() && $r->handlesKind($c->kind) && $r->user->checkPermissionTo('consultations.respond'))
             ->sortByDesc(fn (ConsultationReviewer $r) => $r->handlesTopic($c->topic_id))
             ->values();
     }
@@ -219,6 +220,9 @@ class ConsultationWorkflow
         $profile = $this->reviewerFor($reviewer);
         if (! $profile || ! $profile->handlesKind($c->kind)) {
             throw ValidationException::withMessages(['reviewer' => 'This person is not a verified reviewer for this kind of case.']);
+        }
+        if ($reviewer->id === $c->user_id) {
+            throw ValidationException::withMessages(['reviewer' => 'A case cannot be reviewed by the person who submitted it.']);
         }
         if ($c->assigned_to === $reviewer->id) {
             return;
@@ -308,9 +312,7 @@ class ConsultationWorkflow
 
     public function note(Consultation $c, User $user, string $text): ConsultationMessage
     {
-        if ($c->status === 'draft') {
-            throw ValidationException::withMessages(['text' => 'Notes can be added once the case is submitted.']);
-        }
+        $this->expect($c, Consultation::OPEN);
         $message = $this->message($c, $user, 'note', ['text' => $this->cleanText($text)], internal: true);
         $this->attachPending($c, $user, $message);
 
