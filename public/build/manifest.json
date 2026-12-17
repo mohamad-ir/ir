@@ -100,7 +100,7 @@
     "src": "node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-latin-wght-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BvC9O5P9.css",
+    "file": "assets/app-DqJGqqWU.css",
     "name": "app",
     "names": [
       "app.css"
@@ -133,7 +133,7 @@
     ]
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-XgSMVLqm.css",
+    "file": "assets/theme-CTB75ynM.css",
     "name": "theme",
     "names": [
       "theme.css"
@@ -169,7 +169,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-2CaquhmZ.js",
+    "file": "assets/app-D47v5iYa.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
