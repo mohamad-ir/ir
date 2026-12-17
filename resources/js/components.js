@@ -60,6 +60,69 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    /* ---------------- Case Consultation Center: chunked, resumable-per-file uploads ----------------
+       Files are sent in small parts (1 MB) so hosting limits on request size never matter; the server
+       checks, cleans and encrypts each file when its last part arrives. */
+    Alpine.data('consultationUploader', (cfg) => ({
+        cfg, queue: [], done: cfg.existing || [], modality: '', eye: '', takenOn: '', dragging: false, error: '',
+        get busy() { return this.queue.some((f) => f.state === 'uploading' || f.state === 'waiting'); },
+        get count() { return this.done.length + this.queue.filter((f) => f.state !== 'error').length; },
+        pick(files) {
+            this.error = '';
+            for (const file of files) {
+                const ext = '.' + (file.name.split('.').pop() || '').toLowerCase();
+                if (!this.cfg.accept.split(',').includes(ext)) { this.error = `${file.name}: this file type is not accepted.`; continue; }
+                if (file.size > this.cfg.maxBytes) { this.error = `${file.name}: files can be up to ${Math.round(this.cfg.maxBytes / 1048576)} MB.`; continue; }
+                if (this.count >= this.cfg.maxFiles) { this.error = `A case can have up to ${this.cfg.maxFiles} documents.`; break; }
+                this.queue.push({ file, name: file.name, progress: 0, state: 'waiting', message: '', modality: this.modality, eye: this.eye, takenOn: this.takenOn });
+            }
+            this.next();
+        },
+        async next() {
+            if (this.queue.some((f) => f.state === 'uploading')) return;
+            const item = this.queue.find((f) => f.state === 'waiting');
+            if (!item) return;
+            item.state = 'uploading';
+            try {
+                const start = await this.send(this.cfg.start, { name: item.file.name, size: item.file.size });
+                const chunk = start.chunk;
+                for (let i = 0, offset = 0; offset < item.file.size; i++, offset += chunk) {
+                    const body = new FormData();
+                    body.append('chunk', item.file.slice(offset, offset + chunk), 'part');
+                    await this.send(this.cfg.chunk.replace('__UPLOAD__', start.upload) + '?index=' + i, body);
+                    item.progress = Math.min(99, Math.round(((offset + chunk) / item.file.size) * 100));
+                }
+                item.message = 'Checking and encrypting…';
+                const result = await this.send(this.cfg.complete.replace('__UPLOAD__', start.upload), { modality_id: item.modality || null, eye: item.eye || null, taken_on: item.takenOn || null });
+                item.progress = 100;
+                this.queue.splice(this.queue.indexOf(item), 1);
+                this.done.push(result);
+            } catch (e) {
+                item.state = 'error';
+                item.message = e.message || 'The upload failed.';
+            }
+            this.next();
+        },
+        async send(url, data, method = 'POST') {
+            const isForm = data instanceof FormData;
+            const res = await fetch(url, {
+                method, credentials: 'same-origin',
+                headers: { 'X-CSRF-TOKEN': this.cfg.csrf, Accept: 'application/json', ...(isForm || !data ? {} : { 'Content-Type': 'application/json' }) },
+                body: isForm ? data : (data ? JSON.stringify(data) : undefined),
+            });
+            if (res.status === 204) return {};
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(json.errors ? Object.values(json.errors).flat()[0] : (json.message || 'The upload failed. Please try again.'));
+            return json;
+        },
+        async remove(doc) {
+            if (!confirm('Remove this document?')) return;
+            await this.send(doc.delete, null, 'DELETE').catch(() => {});
+            this.done = this.done.filter((d) => d.id !== doc.id);
+        },
+        dismiss(item) { this.queue.splice(this.queue.indexOf(item), 1); },
+    }));
+
     /* ---------------- OCT image viewer (lightbox with zoom, pan, contrast, invert) ---------------- */
     Alpine.data('caseViewer', (images = []) => ({
         images, index: 0, open: false, opener: null, scale: 1, x: 0, y: 0, dragging: false, start: null,

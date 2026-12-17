@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Models;
+use App\Policies\ConsultationPolicy;
 use App\Policies\MediaPolicy;
 use App\Policies\RedirectPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SubscriberPolicy;
 use App\Policies\TaxonomyPolicy;
+use App\Services\Consultations\ConsultationVault;
 use App\Services\PageBuilder\BlockRegistry;
 use App\Services\Search\SearchIndexer;
 use App\Services\Seo\SeoManager;
@@ -38,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(ConsultationVault::class);
         // Until installation is finished there is no database to rely on: keep sessions and cache in
         // files and run jobs immediately, whatever .env says, so the web installer always opens.
         if (! Installer::isInstalled()) {
@@ -70,6 +73,9 @@ class AppServiceProvider extends ServiceProvider
 
         Relation::enforceMorphMap([
             'user' => Models\User::class,
+            'consultation' => Models\Consultation::class,
+            'consultation_type' => Models\ConsultationType::class,
+            'consultation_reviewer' => Models\ConsultationReviewer::class,
             'media' => Models\Media::class,
             'case' => Models\ClinicalCase::class,
             'article' => Models\Article::class,
@@ -118,6 +124,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Models\Campaign::class, SubscriberPolicy::class);
         Gate::policy(Models\MediaFolder::class, MediaPolicy::class);
         Gate::policy(Role::class, RolePolicy::class);
+        Gate::policy(Models\ConsultationFile::class, ConsultationPolicy::class);
 
         // Clear cached sitemaps/feeds whenever public content changes.
         foreach ([Models\ClinicalCase::class, Models\Article::class, Models\Video::class, Models\Page::class, Models\Topic::class, Models\ExamTopic::class, Models\Course::class, Models\Webinar::class, Models\Gallery::class] as $content) {
@@ -128,8 +135,13 @@ class AppServiceProvider extends ServiceProvider
         // Super administrators implicitly hold every permission.
         // Super administrators may do everything — except deleting a user, which always follows UserPolicy
         // (never yourself, never someone whose membership is still renewing in Stripe).
+        // Super administrators may do everything, except delete users through the shortcut and anything
+        // to do with medical cases: those are decided by explicit permissions and ConsultationPolicy only.
         Gate::before(fn ($user, string $ability, array $arguments = []) => $user->hasRole('super_admin')
-            && ! ($ability === 'delete' && ($arguments[0] ?? null) instanceof Models\User) ? true : null);
+            && ! ($ability === 'delete' && ($arguments[0] ?? null) instanceof Models\User)
+            && ! str_starts_with($ability, 'consultations.')
+            && ! (($arguments[0] ?? null) instanceof Models\Consultation || ($arguments[0] ?? null) instanceof Models\ConsultationFile
+                || ($arguments[0] ?? null) === Models\Consultation::class) ? true : null);
 
         RateLimiter::for('forms', fn (Request $request) => [
             Limit::perMinute(5)->by('form:'.$request->ip()),

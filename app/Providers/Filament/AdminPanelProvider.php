@@ -82,6 +82,7 @@ class AdminPanelProvider extends PanelProvider
                 'Library' => NavigationGroup::make()->label(fn () => __('Library')),
                 'Design' => NavigationGroup::make()->label(fn () => __('Design')),
                 'Audience' => NavigationGroup::make()->label(fn () => __('Audience')),
+                'Consultations' => NavigationGroup::make()->label(fn () => __('Consultations')),
                 'Sales' => NavigationGroup::make()->label(fn () => __('Sales')),
                 'Insights' => NavigationGroup::make()->label(fn () => __('Insights')),
                 'SEO' => NavigationGroup::make()->label(fn () => __('SEO')),

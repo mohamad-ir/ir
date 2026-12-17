@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ConsultationAccess;
 use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureStaff;
 use App\Http\Middleware\MarkOfflineCacheable;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->preventRequestForgery(except: ['_a', '_e', '_p', 'newsletter/open/*', 'newsletter/unsubscribe/*', 'stripe/webhook', 'banner-click/*']);
         $middleware->alias([
             'staff' => EnsureStaff::class,
+            'consultations' => ConsultationAccess::class,
         ]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('account.dashboard'));

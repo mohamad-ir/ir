@@ -44,6 +44,14 @@ return [
             'report' => false,
         ],
 
+        // Encrypted medical case files (Case Consultation Center). Never served directly.
+        'consultations' => [
+            'driver' => 'local',
+            'root' => storage_path('app/consultations'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             // Uploads live directly inside the web root (public/media) so no

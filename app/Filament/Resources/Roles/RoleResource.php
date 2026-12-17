@@ -45,6 +45,7 @@ class RoleResource extends Resource
         }
         $groups['Library'] = collect($all)->filter(fn ($l, $p) => str($p)->startsWith(['media.', 'taxonomy.', 'profile.', 'reusable_blocks.']))->all();
         $groups['Site management'] = array_diff_key(Permissions::SYSTEM, array_flip(self::ACCESS));
+        $groups['Case consultations'] = Permissions::CONSULTATIONS;
 
         return $groups;
     }
@@ -53,17 +54,22 @@ class RoleResource extends Resource
     {
         $sections = [];
         foreach (static::permissionGroups() as $label => $options) {
-            $wide = in_array($label, ['Access', 'Library', 'Site management'], true);
+            $wide = in_array($label, ['Access', 'Library', 'Site management', 'Case consultations'], true);
             // Locked permissions (fixed for built-in roles, super-administrator-only for others) are not
             // offered as checkboxes; their current state is described instead and kept on save.
             $editable = fn (?Role $record) => collect($options)->reject(fn ($l, $p) => static::isLocked($p, $record));
             $sections[] = Section::make($label)->heading(__($label))->compact()->columnSpan($wide ? 'full' : 1)
-                ->description($label === 'Access' ? fn (?Role $record) => static::accessDescription($record) : null)
+                ->description(match ($label) {
+                    'Access' => fn (?Role $record) => static::accessDescription($record),
+                    'Case consultations' => __('Medical case permissions are independent: no role, not even super administrator, holds them unless ticked here, and only super administrators can change them. Answering also needs a verified reviewer profile (Consultations › Reviewers).'),
+                    default => null,
+                })
+                ->visible($label === 'Case consultations' ? fn () => auth()->user()?->isSuperAdmin() : true)
                 ->schema([
                     CheckboxList::make('permissions_'.str($label)->slug('_'))
                         ->hiddenLabel()->options(fn (?Role $record) => $editable($record)->map(fn ($l) => __($l))->all())
                         ->visible(fn (?Role $record) => $editable($record)->isNotEmpty())
-                        ->columns(['default' => 1, 'sm' => 2, 'lg' => $wide ? ($label === 'Access' ? 2 : 3) : 5])->bulkToggleable($label !== 'Access')
+                        ->columns(['default' => 1, 'sm' => 2, 'lg' => $wide ? ($label === 'Access' || $label === 'Case consultations' ? 2 : 3) : 5])->bulkToggleable($label !== 'Access')
                         ->afterStateHydrated(fn (CheckboxList $component, ?Role $record) => $component->state($record ? $record->permissions->pluck('name')->intersect($editable($record)->keys())->values()->all() : []))
                         ->dehydrated(false),
                 ]);
@@ -73,7 +79,7 @@ class RoleResource extends Resource
             Section::make()->schema([
                 TextInput::make('name')->required()->unique(ignoreRecord: true)->regex('/^[a-z_]+$/')
                     ->disabled(fn (?Role $record) => $record && array_key_exists($record->name, Permissions::ROLES))
-                    ->helperText(__('Built-in roles cannot be renamed. Super administrators always have every permission.')),
+                    ->helperText(__('Built-in roles cannot be renamed. Super administrators always have every permission except the case consultation permissions, which are given explicitly.')),
             ]),
             ...$sections,
         ]);
@@ -133,7 +139,7 @@ class RoleResource extends Resource
 
         $role->load('permissions');
         $names = $role->permissions->pluck('name');
-        if (! $names->contains('dashboard.access') && $names->diff(['content.free_access'])->isNotEmpty() && $role->name !== 'member') {
+        if (! $names->contains('dashboard.access') && $names->diff(['content.free_access', 'consultations.respond'])->isNotEmpty() && $role->name !== 'member') {
             Notification::make()->warning()->persistent()
                 ->title(__('This role cannot sign in to the dashboard'))
                 ->body(__('Its dashboard permissions have no effect until “Sign in to the dashboard” is ticked.'))

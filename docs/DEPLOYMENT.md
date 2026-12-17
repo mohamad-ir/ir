@@ -241,6 +241,15 @@ Browsers only install apps and run the offline worker on **HTTPS** (or `localhos
 8. To switch the app off in an emergency: Theme & branding › Site identity › untick *Let visitors install the website as an app* — browsers remove the worker and its caches on their next visit.
 The worker is served by Laravel at `/sw.js` (never cached by browsers or proxies); if a CDN/Cloudflare is used, exclude `/sw.js` and `/manifest.webmanifest` from edge caching.
 
+### Consultation Center
+**Apply database updates** creates the consultation tables; the centre stays **off** until you switch it on.
+Before that, a super administrator creates the encryption keys under *Consultations › Encryption keys* and keeps
+the passphrase and recovery kit safe (see [CONSULTATIONS.md](CONSULTATIONS.md)). The key file
+`storage/app/keys/consultations.key` is not part of backups: when you move the site, either copy that file too
+or restore the keys with the passphrase. Requirements: the PHP `sodium` extension (included in PHP 8.3) and the
+cron job. 25 MB uploads work with any `upload_max_filesize` because files are sent in parts; a `memory_limit` of
+at least 128M (256M recommended) is needed for large images.
+
 ## 12. Go-live checklist
 
 Tick these off before announcing the site:
@@ -252,6 +261,7 @@ Tick these off before announcing the site:
 - [ ] `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…` (with **https**)
 - [ ] SSL certificate active; the three “force HTTPS” lines in `public_html/.htaccess` enabled
 - [ ] Cron job added (section 5) — System › Health shows the scheduler as running
+- [ ] Consultation Center: keys created, passphrase and recovery kit stored safely, legal checklist done (only if you use it)
 - [ ] Two-factor authentication set up for every team member; recovery codes saved
 - [ ] Email: *Send test email* arrives (also check the spam folder)
 - [ ] Site identity: logo(s), square site icon, site name; privacy policy reviewed (profile photos, comments, analytics, payments if used)

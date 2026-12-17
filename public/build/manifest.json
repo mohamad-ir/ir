@@ -100,7 +100,7 @@
     "src": "node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-latin-wght-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-D67wNHO9.css",
+    "file": "assets/app-BvC9O5P9.css",
     "name": "app",
     "names": [
       "app.css"
@@ -169,7 +169,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CJyyct47.js",
+    "file": "assets/app-2CaquhmZ.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

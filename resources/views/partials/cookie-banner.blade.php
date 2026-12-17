@@ -1,4 +1,4 @@
-@if (setting('site.cookie_banner', true) && filled(setting('analytics.ga4_measurement_id')))
+@if (! ($noTracking ?? false) && setting('site.cookie_banner', true) && filled(setting('analytics.ga4_measurement_id')))
     <div x-data="cookieConsent('{{ setting('analytics.ga4_measurement_id') }}')" x-cloak x-show="visible" x-transition
          data-floating-bottom class="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-md" role="region" aria-label="Cookie consent">
         <div class="card p-5 shadow-[var(--shadow-pop)]">

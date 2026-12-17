@@ -207,6 +207,63 @@ Every course purchase, webinar ticket and membership payment, with VAT, billing 
 ### Members (Sales › Members)
 Active memberships, kept in sync with Stripe. Members manage their own card, invoices and cancellation under **Account › Billing**. You can also **cancel at period end**, **cancel immediately** or **resume** from here.
 
+## Consultation Center
+
+Members can send a de-identified case to verified reviewers and receive a private, structured answer.
+Technical details, the measured hosting limits and the **legal checklist** are in [CONSULTATIONS.md](CONSULTATIONS.md).
+The service is **not for emergencies**; this notice is shown on every consultation page (edit the wording
+under *Consultations › Settings › General*).
+
+### First-time setup (super administrator)
+1. **Consultations › Encryption keys › Create keys.** Choose a long passphrase and keep it in a password
+   manager, then **Download recovery kit** and store it separately. Without the passphrase, case data cannot be
+   recovered after a server move or backup restore — by anyone.
+2. **Consultations › Services.** Check the three services (educational review, second opinion, clinical
+   consultation — the last one is off). For each: description, guidance, expected response time,
+   **retention period** and **what happens when a member asks for deletion** (delete after a grace period, or
+   keep as a legal record). Confirm these values with your legal adviser.
+3. **Consultations › Reviewers › Add reviewer.** Pick the account, enter credentials (shown with answers),
+   licence number and country, the services and topics they handle, and the maximum number of open cases.
+   Leave **Can answer cases** on. Use **Verified today** whenever you re-check a licence; set *Verification
+   valid until* to be reminded. Switching a reviewer off keeps their past answers.
+4. **System › Roles.** The group *Case consultations* holds five separate permissions (manage, assign, read
+   every case, answer, audit). They are never included automatically — not even for super administrators,
+   who only get *manage, assign, audit*. Give **Assign cases** to case managers; give **Read every case**
+   only to people who must see clinical content.
+5. **Consultations › Settings.** Who may submit, limits (open cases, cases per 30 days, files, size, types),
+   manual assignment or self-claiming, follow-ups and reopening, reminders and automatic closing,
+   notifications, grace period, and the consent and rights texts. Editing a consent text creates a new version;
+   each case keeps the version its author accepted.
+6. Set **Availability** to **Team only** and run a few test cases with your reviewers. After the legal review,
+   switch it **On**.
+
+### Everyday work
+- **Consultations › Consultation cases** — tabs *Open, Not assigned, Overdue, Finished*; filters by status,
+  service, topic, reviewer, date, legal hold and deleted cases. **Assign / Reassign** lists only reviewers
+  verified for that kind of case, with their workload. The list shows metadata only.
+- Open a case to see its history. **Show clinical content** (needs *Read every case*) reveals the text,
+  correspondence and documents; every opening is written to the access log.
+- **Close case, Reopen, Place legal hold, Restore, Delete permanently** (the last three need *manage*;
+  permanent deletion asks you to type the reference).
+- Reviewers work on the website under **Account › Review** (they confirm their password first): their cases,
+  available cases (claim mode), cases waiting for the member, answered and closed cases; the structured answer
+  (summary, impression, recommendations, limitations), requests for information, internal notes,
+  transfer to a colleague, decline or close.
+- Members find everything under **Account › Consultations**.
+- **Consultations › Reports** — submitted, open, unassigned and overdue cases, median first reply, replies on
+  time, breakdown by status, service and topic, cases per month and reviewer workload (no case content).
+
+### Deletion and legal hold
+A member can delete a finished case. Depending on the service it is either removed (restorable for the grace
+period, then destroyed) or — for legal records — kept until its retention period ends, with the request
+recorded. A **legal hold** blocks every deletion until you lift it. Expired cases are destroyed automatically by
+the cron job; only anonymous statistics remain. Older backups still contain deleted cases: keep few backups.
+
+### After a server move or backup restore
+The page *Consultations › Encryption keys* shows **Locked** and members see "temporarily unavailable".
+Choose **Restore keys** and enter the passphrase (or **Import recovery kit**). Nothing else is needed.
+Rotate the key once a year or when someone with server access leaves (**Rotate key**, then download the new kit).
+
 ## Insights
 - **Analytics** — page views, visits, sources, devices, countries, most visited pages, popular cases (with reveal and correct-answer rates), video engagement, on-site searches (including searches with no results — great ideas for new content) and subscriber growth. Export to CSV.
 - **Google** — GA4 and Search Console figures once connected.
@@ -215,4 +272,4 @@ Active memberships, kept in sync with Stripe. Members manage their own card, inv
 SEO settings (title template, verification codes, robots), **Redirects**, the **404 monitor** (turn broken links into redirects in one click) and the **Search dictionary** (abbreviations such as CSR ⇄ central serous chorioretinopathy used by site search).
 
 ## System
-Site settings, email, analytics, roles, **Activity log** (who changed what), **Backups** (anyone with *Create, download and delete backups* can create and delete them; downloading is limited to super administrators because an archive contains the application key and password hashes) and **Health & maintenance** (requirements, cron status, caches, search index, maintenance mode, removing sample content).
+Site settings, email, analytics, roles, **Activity log** (who changed what; openings of consultation cases are visible only with the *audit* permission), **Backups** (anyone with *Create, download and delete backups* can create and delete them; downloading is limited to super administrators because an archive contains the application key and password hashes) and **Health & maintenance** (requirements, cron status, caches, search index, maintenance mode, removing sample content).

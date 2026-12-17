@@ -11,6 +11,13 @@
             </div>
             <nav class="flex flex-wrap gap-1 rounded-full bg-subtle p-1 ring-1 ring-line" aria-label="Account">
                 <a href="{{ route('account.dashboard') }}" class="rounded-full px-4 py-2 text-sm font-medium transition {{ request()->routeIs('account.dashboard') ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink' }}">My learning</a>
+                @php($consultMenu = \App\Support\ConsultationMenu::for(auth()->user()))
+                @if ($consultMenu['consultations'])
+                    <a href="{{ route('account.consultations.index') }}" class="relative rounded-full px-4 py-2 text-sm font-medium transition {{ request()->routeIs('account.consultations.*') ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink' }}">Consultations @if ($consultMenu['unread'])<span class="ml-1 inline-grid min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[0.7rem] font-semibold text-white" aria-label="{{ $consultMenu['unread'] }} with new activity">{{ $consultMenu['unread'] }}</span>@endif</a>
+                @endif
+                @if ($consultMenu['review'])
+                    <a href="{{ route('account.review.index') }}" class="relative rounded-full px-4 py-2 text-sm font-medium transition {{ request()->routeIs('account.review.*') ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink' }}">Review @if ($consultMenu['reviewUnread'])<span class="ml-1 inline-grid min-w-5 place-items-center rounded-full bg-highlight px-1.5 text-[0.7rem] font-semibold text-white" aria-label="{{ $consultMenu['reviewUnread'] }} with new activity">{{ $consultMenu['reviewUnread'] }}</span>@endif</a>
+                @endif
                 <a href="{{ route('account.billing') }}" class="rounded-full px-4 py-2 text-sm font-medium transition {{ request()->routeIs('account.billing') ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink' }}">Billing</a>
                 <a href="{{ route('account.profile') }}" class="rounded-full px-4 py-2 text-sm font-medium transition {{ request()->routeIs('account.profile') ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink' }}">Settings</a>
                 <form method="post" action="{{ route('logout') }}">@csrf<button class="rounded-full px-4 py-2 text-sm font-medium text-muted hover:text-ink">Sign out</button></form>

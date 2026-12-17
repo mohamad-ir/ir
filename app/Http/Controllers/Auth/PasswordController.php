@@ -13,6 +13,22 @@ use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class PasswordController extends Controller
 {
+    /** Asks the signed-in user to type their password again before a sensitive area (consultation workspace). */
+    public function confirmForm(SeoManager $seo)
+    {
+        $seo->title('Confirm your password')->noindex();
+
+        return view('auth.confirm-password');
+    }
+
+    public function confirm(Request $request)
+    {
+        $request->validate(['password' => ['required', 'current_password']]);
+        $request->session()->passwordConfirmed();
+
+        return redirect()->intended(route('account.dashboard'));
+    }
+
     public function request(SeoManager $seo)
     {
         $seo->title('Reset your password')->noindex();

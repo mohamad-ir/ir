@@ -53,8 +53,24 @@ class Permissions
         'content.free_access' => 'Free access to paid and members-only content (courses, webinars, membership material)',
     ];
 
+    /**
+     * Case Consultation Center. Independent of every other permission and never implied by a role:
+     * even super administrators hold only those ticked for them (see Gate::before in AppServiceProvider).
+     * Answering a case also needs an active, verified reviewer profile.
+     */
+    public const CONSULTATIONS = [
+        'consultations.manage' => 'Consultations: settings, consultation types and reviewers',
+        'consultations.assign' => 'Consultations: assign cases and follow their progress (no clinical content)',
+        'consultations.view_all' => 'Consultations: read the clinical content of every case (each opening is logged)',
+        'consultations.respond' => 'Consultations: answer assigned cases (also needs a verified reviewer profile)',
+        'consultations.audit' => 'Consultations: view the access log and reports',
+    ];
+
     /** Only a super administrator may give or remove these permissions. */
-    public const SUPER_ADMIN_ONLY = ['content.free_access'];
+    public const SUPER_ADMIN_ONLY = ['content.free_access', 'consultations.manage', 'consultations.assign', 'consultations.view_all', 'consultations.respond', 'consultations.audit'];
+
+    /** Consultation permissions a new installation gives super administrators (clinical content stays opt-in). */
+    public const SUPER_ADMIN_CONSULTATIONS = ['consultations.manage', 'consultations.assign', 'consultations.audit'];
 
     /**
      * Permissions fixed for the built-in roles: the five team roles always sign in to the dashboard
@@ -93,7 +109,7 @@ class Permissions
             }
         }
 
-        return $perms + self::SYSTEM;
+        return $perms + self::SYSTEM + self::CONSULTATIONS;
     }
 
     public static function defaults(): array
@@ -103,7 +119,7 @@ class Permissions
         $content = fn (array $actions) => collect(self::CONTENT)->keys()->crossJoin($actions)->map(fn ($p) => implode('.', $p))->all();
 
         return [
-            'super_admin' => $all,
+            'super_admin' => [...$all, ...self::SUPER_ADMIN_CONSULTATIONS],
             'administrator' => array_values(array_diff($all, ['roles.manage'])),
             'editor' => [
                 'dashboard.access', ...$content(self::CONTENT_ACTIONS), 'content.edit_others',
